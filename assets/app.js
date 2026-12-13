@@ -50,29 +50,14 @@ async function faixas(id){
 }
 const mix=a=>a.map(x=>[Math.random(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
 
-async function descobrir(estilo){
+async function descobrir(estilo, options={depth:'explorer'}){
   say('Procurando músicas...');
   const minhas=await faixas($('pl').value);
   const rec=await api('/me/player/recently-played?limit=50'),top=await api('/me/top/tracks?limit=50');
   const bloq=new Set([...minhas,...rec.items.map(x=>x.track),...top.items].map(x=>chave(x.artists[0].name,x.name)));
-  let cand=[];
-  if(estilo){
-    const pls=await dz('/search/playlist',{q:estilo,limit:10});
-    for(const p of mix(pls.data).slice(0,3)){
-      const j=await dz(`/playlist/${p.id}/tracks`,{limit:100});
-      cand.push(...j.data.map(x=>[x.artist.name,x.title]));
-    }
-  }else{
-    for(const a of mix([...new Set(minhas.map(x=>x.artists[0].name))]).slice(0,6)){
-      const s=await dz('/search/artist',{q:a,limit:1});if(!s.data[0])continue;
-      const r=await dz(`/artist/${s.data[0].id}/related`,{limit:10});
-      const b=mix(r.data)[0];if(!b)continue;
-      const j=await dz(`/artist/${b.id}/top`,{limit:8});
-      cand.push(...j.data.map(x=>[b.name,x.title]));
-    }
-  }
+  const cand=options.artist?await MagicDeezer.related([options.artist],dz,mix):estilo?await MagicDeezer.genre(estilo,dz,mix):await MagicDeezer.related(mix([...new Set(minhas.map(x=>x.artists[0].name))]).slice(0,6),dz,mix);
   fila=[];const vistos=Object.create(null), selecionadas=new Set();
-  for(const [a,m] of mix(cand)){
+  for(const [a,m] of MagicEngine.rank(cand,options.depth)){
     if(fila.length>=15)break;
     const k=chave(a,m);if(bloq.has(k)||ouvidas.has(k)||rejeitadas.has(k)||selecionadas.has(k)||(vistos[norm(a)]|0)>=2)continue;
     const j=await api('/search?'+new URLSearchParams({type:'track',limit:5,q:`${m} ${a}`}));
@@ -85,7 +70,7 @@ async function descobrir(estilo){
     const n=document.createElement('b');n.textContent=t.name;const r=document.createElement('small');r.textContent=t.artists[0].name;
     const d=document.createElement('div');d.append(n,r);li.append(im,d);return li}));
   await api('/me/player/play','PUT',{uris:fila.map(t=>t.uri)});
-  say(fila.length+' músicas novas tocando.');
+  say(fila.length+' músicas novas tocando. '+(options.unsupported?.length?'Filtros ainda não disponíveis: '+options.unsupported.join(', ')+'.':''));
 }
 async function atual(){
   const j=await api('/me/player/currently-playing');
@@ -94,8 +79,7 @@ async function atual(){
 async function run(c){
   c=(c||$('cmd').value).trim();const l=c.toLowerCase();
   try{
-    if(l.startsWith('descobrir '))await descobrir(c.slice(10));
-    else if(l==='parecido')await descobrir();
+    if(l==='parecido')await descobrir(null,{depth:$('depth').value});
     else if(l.startsWith('adicionar')){
       const nome=norm(c.replace(/^adicionar( em| na)?/i,''));
       const p=nome?lists.find(p=>norm(p.name)===nome):lists.find(p=>p.id===$('pl').value);
@@ -108,7 +92,8 @@ async function run(c){
     else if(l==='não gostei'||l==='nao gostei'){const t=await atual();rejeitadas.add(chave(t.artists[0].name,t.name));put('magic.rejected.v1',[...rejeitadas]);await api('/me/player/next','POST')}
     else if(l==='pausar')await api('/me/player/pause','PUT');
     else if(l==='continuar')await api('/me/player/play','PUT');
-    else say('Comando não reconhecido.');
+    else if(c){const p=MagicEngine.parse(c);if(p.depth==='explorer')p.depth=$('depth').value;await descobrir(p.query,p);}
+    else say('Digite o que deseja descobrir.');
   }catch(e){say(e.message)}
 }
 function importar(files){
