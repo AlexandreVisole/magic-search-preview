@@ -1,0 +1,20 @@
+/* Adaptador de descoberta Deezer. */
+globalThis.MagicDeezer = {
+ async genre(query,request,mix){
+ const pls=await request('/search/playlist',{q:query,limit:10});const out=[];
+ for(const p of mix(pls.data||[]).slice(0,3)){
+ const j=await request('/playlist/'+p.id+'/tracks',{limit:100});
+ out.push(...(j.data||[]).filter(x=>x.artist?.name&&x.title).map(x=>[x.artist.name,x.title,x.rank]));
+ }return out;
+ },
+ async related(artists,request,mix){
+ const out=[];
+ for(const a of artists){
+ const s=await request('/search/artist',{q:a,limit:1});if(!s.data?.[0])continue;
+ const r=await request('/artist/'+s.data[0].id+'/related',{limit:10});
+ const b=mix(r.data||[])[0];if(!b)continue;
+ const j=await request('/artist/'+b.id+'/top',{limit:8});
+ out.push(...(j.data||[]).filter(x=>x.title).map(x=>[b.name,x.title,x.rank]));
+ }return out;
+ }
+};
