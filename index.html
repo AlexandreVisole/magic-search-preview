@@ -8,12 +8,12 @@
 <div class="row"><input id="cid" placeholder="Client ID do Spotify" aria-label="Client ID do Spotify"><button class="p" onclick="login()">Conectar ao Spotify</button></div>
 <p><small>Histórico estendido (Streaming_History_Audio): <input type="file" multiple accept=".json" onchange="importar(this.files)"></small></p></details>
 <select id="pl" aria-label="Playlist de destino"></select>
-<div class="row"><input id="cmd" placeholder="descobrir heavy metal" aria-label="Comando"><button class="p" onclick="run()">Enviar</button></div>
+<div class="row"><input id="cmd" placeholder="Ex.: Heavy Metal underground" aria-label="Comando"><button class="p" onclick="run()">Enviar</button></div>
 <div class="chips"><button onclick="run('descobrir heavy metal')">Metal pesado</button><button onclick="run('descobrir latin')">Latinas</button><button onclick="run('descobrir focus')">Foco no trabalho</button><button onclick="run('descobrir workout')">Treino</button><button onclick="run('parecido')">Parecidas com a playlist</button></div>
-<h2>Fila</h2><ol id="list"></ol></section>
+<label for="depth">Profundidade da descoberta</label><select id="depth"><option value="explorer">Explorador</option><option value="popular">Popular</option><option value="underground">Underground</option></select><h2>Fila</h2><ol id="list"></ol></section>
 <div class="deck"><div id="disc" class="disc"><div id="rotulo" class="label"></div></div><div id="arm" class="arm"></div></div>
 <section class="r"><img id="capa" alt="" hidden><h2 id="nome">Nada tocando</h2><p id="art">Envie um comando para começar</p><p id="alb"></p>
 <div class="row"><button class="w" onclick="run('adicionar')">Adicionar à playlist</button><button class="g" onclick="run('próxima')">Próxima</button><button class="g" onclick="run('não gostei')">Não gostei</button></div>
 <div class="row"><button class="g" onclick="run('pausar')">Pausar</button><button class="g" onclick="run('continuar')">Continuar</button></div>
 <p id="msg" role="status"></p></section></main><div class="eq" id="eq" aria-hidden="true"></div>
-<script src="./assets/app.js"></script></body></html>
+<script src="./assets/engine.js"></script><script src="./assets/providers/deezer.js"></script><script src="./assets/app.js"></script></body></html>
