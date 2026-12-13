@@ -12,9 +12,10 @@ globalThis.MagicDeezer = {
  for(const a of artists){
  const s=await request('/search/artist',{q:a,limit:1});if(!s.data?.[0])continue;
  const r=await request('/artist/'+s.data[0].id+'/related',{limit:10});
- const b=mix(r.data||[])[0];if(!b)continue;
- const j=await request('/artist/'+b.id+'/top',{limit:8});
+ for(const b of mix(r.data||[]).filter(b=>b.id!==s.data[0].id).slice(0,artists.length===1?10:3)){
+ const j=await request('/artist/'+b.id+'/top',{limit:15});
  out.push(...(j.data||[]).filter(x=>x.title).map(x=>[b.name,x.title,x.rank]));
+ }
  }return out;
  }
 };
