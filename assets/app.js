@@ -26,13 +26,27 @@ async function token(p){
   if(!r.ok)throw Error('Falha no login. Conecte de novo.');
   put('tok',{a:j.access_token,r:j.refresh_token||p.refresh_token,exp:Date.now()+(j.expires_in-60)*1000});
 }
+let spotifyUntil=Number(get('spotifyUntil',0))||0;
+const searchCache=new Map();
+const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+function rateError(){return Error('Spotify limitou as consultas. Aguarde '+Math.max(1,Math.ceil((spotifyUntil-Date.now())/1000))+' s antes de tentar novamente.');}
 async function api(path,method='GET',body){
+  if(Date.now()<spotifyUntil)throw rateError();
+  const cached=method==='GET'&&path.startsWith('/search?')&&searchCache.get(path);
+  if(cached)return cached;
+  if(method==='GET'&&path.startsWith('/search?'))await sleep(350);
+  if(Date.now()<spotifyUntil)throw rateError();
   let t=get('tok');if(!t)throw Error('Conecte ao Spotify em Configuração.');
   if(Date.now()>t.exp){await token({grant_type:'refresh_token',refresh_token:t.r});t=get('tok')}
   const r=await fetch('https://api.spotify.com/v1'+path,{method,headers:{Authorization:'Bearer '+t.a,'Content-Type':'application/json'},body:body&&JSON.stringify(body)});
+  if(r.status===429){
+    const raw=r.headers.get('Retry-After'), seconds=raw===null?NaN:Number(raw);
+    spotifyUntil=Date.now()+1000*(Number.isFinite(seconds)&&seconds>=0?Math.max(1,seconds):60);
+    put('spotifyUntil',spotifyUntil);throw rateError();
+  }
   const txt=await r.text();
   if(!r.ok)throw Error(r.status===404&&path.includes('player')?'Abra o Spotify e toque algo por um instante.':'Spotify respondeu '+r.status+' em '+path);
-  try{return JSON.parse(txt)}catch{return null}
+  try{const result=JSON.parse(txt);if(method==='GET'&&path.startsWith('/search?')){if(searchCache.size>=1000)searchCache.delete(searchCache.keys().next().value);searchCache.set(path,result);}return result}catch{return null}
 }
 function dz(path,p={}){return new Promise((ok,no)=>{
   const cb='dz'+Math.random().toString(36).slice(2),s=document.createElement('script');
@@ -74,7 +88,16 @@ async function descobrir(estilo, options={depth:'explorer'},continuing=false){
  try{
  progress(5,'Interpretando pesquisa');say('Procurando músicas...');
  progress(12,'Analisando histórico');
- const request=async(...args)=>{check();const result=await api(...args);check();return result;};
+ const request=async(...args)=>{
+ check();
+ for(let attempt=0;;attempt++){
+  try{const result=await api(...args);check();return result;}
+  catch(e){if(Date.now()>=spotifyUntil||attempt>=2||spotifyUntil-Date.now()>120000)throw e;
+   while(Date.now()<spotifyUntil){check();$('progressText').textContent='Limite do Spotify · retomando em '+Math.ceil((spotifyUntil-Date.now())/1000)+' s';await sleep(Math.min(1000,Math.max(1,spotifyUntil-Date.now())));}
+   check();
+  }
+ }
+ };
  const deezer=async(...args)=>{check();const result=await dz(...args);check();return result;};
  const minhas=await faixas(current.playlist,request);
  const rec=await request('/me/player/recently-played?limit=50'),top=await request('/me/top/tracks?limit=50');
@@ -140,7 +163,7 @@ function agora(t,play){
   $('disc').classList.toggle('spin',!!play);$('arm').classList.toggle('on',!!play);document.body.classList.toggle('play',!!play);
 }
 for(let i=0;i<48;i++){const e=document.createElement('span');e.style.setProperty('--h',(20+Math.random()*80)+'%');e.style.animationDelay=(-Math.random()*1.1)+'s';$('eq').append(e)}
-setInterval(async()=>{if(!get('tok'))return;try{
+setInterval(async()=>{if(!get('tok')||busy||Date.now()<spotifyUntil)return;try{
   const j=await api('/me/player/currently-playing');
   if(!j?.item){agora({name:'Nada tocando',artists:[],album:null},false);return}
   const t=j.item,k=chave(t.artists[0].name,t.name);agora(t,j.is_playing);
