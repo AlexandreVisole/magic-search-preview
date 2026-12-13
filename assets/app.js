@@ -36,7 +36,7 @@ async function cachedRead(key,load,ttl=300000){const k=accountKey+'|'+key;const 
 let activeIndex=-1,playingDiscovery=false;
 async function playCandidate(index){
  if(busy||playingDiscovery||!fila[index])return;
- playingDiscovery=true;const item=fila[index];
+ stopPreview();playingDiscovery=true;const item=fila[index];
  try{say('Localizando '+item.name+' no Spotify...');
  const key='match|'+chave(item.artists[0].name,item.name);
  let t=await cacheRead(key,86400000);
@@ -44,21 +44,31 @@ async function playCandidate(index){
  await api('/me/player/play','PUT',{uris:[t.uri]});item.id=t.id;activeIndex=index;renderDiscovery();say('Reproduzindo '+item.name+'.');
  }catch(e){say(e.message);}finally{playingDiscovery=false;}
 }
+const previewAudio=new Audio();
+function stopPreview(){previewAudio.pause();previewAudio.removeAttribute('src');previewAudio.load();}
+async function previewCandidate(i){const t=fila[i];if(!t?.meta?.preview)return;try{stopPreview();previewAudio.src=t.meta.preview;await previewAudio.play();say('Prévia Deezer: '+t.name+' · reprodução Spotify não alterada.');}catch{say('Prévia indisponível.');}}
 function renderDiscovery(){
- $('list').replaceChildren(...fila.map((t,i)=>{const li=document.createElement('li');li.dataset.id=t.id||'';const d=document.createElement('div');const n=document.createElement('b');n.textContent=t.name;const a=document.createElement('small');a.textContent=t.artists[0].name;d.append(n,a);const b=document.createElement('button');b.textContent='▶';b.setAttribute('aria-label','Ouvir '+t.name);b.onclick=()=>playCandidate(i);li.append(d,b);return li;}));
+ $('list').replaceChildren(...fila.map((t,i)=>{const li=document.createElement('li');li.dataset.id=t.id||'';const d=document.createElement('div');const n=document.createElement('b');n.textContent=t.name;const a=document.createElement('small');a.textContent=t.artists[0].name;d.append(n,a);const b=document.createElement('button');b.textContent='▶';b.setAttribute('aria-label','Ouvir '+t.name);b.onclick=()=>playCandidate(i);if(t.meta?.cover){const im=document.createElement('img');im.src=t.meta.cover;im.alt='';li.append(im);}li.append(d,b);if(t.meta?.preview){const q=document.createElement('button');q.textContent='Prévia';q.onclick=()=>previewCandidate(i);li.append(q);}return li;}));
 }
 
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 function rateError(){return Error('Spotify limitou as consultas. Aguarde '+Math.max(1,Math.ceil((spotifyUntil-Date.now())/1000))+' s antes de tentar novamente.');}
-async function api(path,method='GET',body){
+const apiEvents=[];let apiTail=Promise.resolve(),lastRequest=0;
+function recordApi(path,status,detail=''){apiEvents.push({time:Date.now(),path:path.split('?')[0].replace(/\/playlists\/[^/]+/,'/playlists/:id'),status,detail});if(apiEvents.length>200)apiEvents.shift();showMonitor();}
+function showMonitor(){const el=$('apiMonitor');if(!el)return;const recent=apiEvents.filter(x=>Date.now()-x.time<60000);el.textContent='Spotify: '+recent.filter(x=>typeof x.status==='number').length+' respostas/min · '+recent.filter(x=>x.status==='cache').length+' cache · '+(Date.now()<spotifyUntil?'limitado por '+Math.ceil((spotifyUntil-Date.now())/1000)+' s':'sem bloqueio local')+'\n'+apiEvents.slice(-8).reverse().map(x=>new Date(x.time).toLocaleTimeString()+' '+x.path+' '+x.status+' '+x.detail).join('\n');}
+function api(...args){const job=apiTail.then(()=>apiRaw(...args));apiTail=job.catch(()=>{});return job;}
+setInterval(showMonitor,1000);
+async function apiRaw(path,method='GET',body){
   if(Date.now()<spotifyUntil)throw rateError();
   const cached=method==='GET'&&path.startsWith('/search?')&&searchCache.get(path);
-  if(cached)return cached;
-  if(method==='GET'&&path.startsWith('/search?'))await sleep(350);
+  if(cached){recordApi(path,'cache');return cached;}
+  await sleep(Math.max(0,1000-(Date.now()-lastRequest)));
   if(Date.now()<spotifyUntil)throw rateError();
   let t=get('tok');if(!t)throw Error('Conecte ao Spotify em Configuração.');
   if(Date.now()>t.exp){await token({grant_type:'refresh_token',refresh_token:t.r});t=get('tok')}
+  lastRequest=Date.now();
   const r=await fetch('https://api.spotify.com/v1'+path,{method,headers:{Authorization:'Bearer '+t.a,'Content-Type':'application/json'},body:body&&JSON.stringify(body)});
+  recordApi(path,r.status,r.status===429?'Retry-After: '+(r.headers.get('Retry-After')||'não exposto'):'');
   if(r.status===429){
     const raw=r.headers.get('Retry-After'), seconds=raw===null?NaN:Number(raw);
     spotifyUntil=Date.now()+1000*(Number.isFinite(seconds)&&seconds>=0?Math.max(1,seconds):60);
@@ -127,10 +137,10 @@ async function descobrir(estilo, options={depth:'explorer'},continuing=false){
  }
  progress(55,'Filtrando músicas conhecidas');
  const found=[],vistos=Object.create(null),selecionadas=new Set();
- for(const [a,m] of current.pool){
+ for(const [a,m,rank,meta] of current.pool){
  check();if(found.length>=15)break;
  const k=chave(a,m);if(current.blocked.has(k)||ouvidas.has(k)||rejeitadas.has(k)||current.seen.has(k)||selecionadas.has(k)||(vistos[norm(a)]|0)>=2)continue;
- found.push({name:m,artists:[{name:a}]});selecionadas.add(k);vistos[norm(a)]=(vistos[norm(a)]|0)+1;
+ found.push({name:m,artists:[{name:a}],meta});selecionadas.add(k);vistos[norm(a)]=(vistos[norm(a)]|0)+1;
  }
  if(!found.length){current.pool=null;progress(100,'Nenhuma novidade nesta rodada');say('Nenhuma novidade no conjunto atual. Tente nova rodada.');return;}
  progress(97,'Preparando fila',found.length);
@@ -158,7 +168,7 @@ async function run(c){
     }
     else if(l==='próxima'||l==='proxima'){if(activeIndex>=0&&activeIndex+1<fila.length)await playCandidate(activeIndex+1);else await api('/me/player/next','POST');}
     else if(l==='não gostei'||l==='nao gostei'){const t=await atual();rejeitadas.add(chave(t.artists[0].name,t.name));put('magic.rejected.v1',[...rejeitadas]);if(activeIndex>=0&&activeIndex+1<fila.length)await playCandidate(activeIndex+1);else await api('/me/player/next','POST')}
-    else if(l==='pausar')await api('/me/player/pause','PUT');
+    else if(l==='pausar'){if(!previewAudio.paused)stopPreview();else await api('/me/player/pause','PUT');}
     else if(l==='continuar')await api('/me/player/play','PUT');
     else if(c){const p=MagicEngine.parse(c);if(p.depth==='explorer')p.depth=$('depth').value;await descobrir(p.query,p);}
     else say('Digite o que deseja descobrir.');
@@ -182,7 +192,7 @@ setInterval(async()=>{if(!get('tok')||busy||playingDiscovery||Date.now()<spotify
   if(!j?.item){agora({name:'Nada tocando',artists:[],album:null},false);return}
   const t=j.item,k=chave(t.artists[0].name,t.name);agora(t,j.is_playing);
   if(j.is_playing&&!ouvidas.has(k))marcar(k);
-  for(const li of $('list').children)li.className=li.dataset.id===t.id?'on':''}catch{}},15000);
+  for(const li of $('list').children)li.className=li.dataset.id===t.id?'on':''}catch{}},30000);
 (async()=>{
   try{
     const code=new URLSearchParams(location.search).get('code');
