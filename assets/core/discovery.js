@@ -1,0 +1,55 @@
+let session=null,busy=false,cancelled=false,started=0,timer=null;
+function sessionUI(){
+ $('roundInfo').textContent=session?session.label+' · '+session.options.depth+' · Rodada '+session.round+' · '+session.seen.size+' descobertas únicas':'Nenhuma exploração iniciada.';
+ $('nextRound').disabled=busy||!session;
+ $('resetRound').disabled=busy||!session;
+ $('cancelSearch').disabled=!busy;
+ $('searchSend').disabled=busy;
+ $('pl').disabled=busy; $('depth').disabled=busy;
+}
+function progress(value,label,count=0){
+ $('loading').hidden=false;$('progressBar').value=value;$('progressText').textContent=label+' · '+value+'%';$('foundCount').textContent=count+' encontradas';
+}
+function check(){if(cancelled)throw Error('Pesquisa cancelada.');}
+function cancelSearch(){cancelled=true;$('cancelSearch').disabled=true;$('progressText').textContent='Cancelando após a consulta atual...';}
+function resetRound(){if(busy)return;session=null;$('loading').hidden=true;sessionUI();say('Exploração reiniciada. Faça uma nova pesquisa.');}
+async function nextRound(){if(!busy&&session)await descobrir(session.query,session.options,true);}
+async function descobrir(estilo, options={depth:'explorer'},continuing=false){
+ if(busy||playingDiscovery||previewStarting)return;
+ if(!continuing){if(!estilo&&!options.artist&&!$('pl').value)return say('Escolha uma playlist para buscar semelhantes.');session={query:estilo,options:{...options},playlist:$('pl').value,label:options.artist?'Parecidas com '+options.artist:estilo||'Parecidas com a playlist',seen:new Set(),round:0};}
+ const current=session;busy=true;cancelled=false;started=Date.now();sessionUI();
+ $('elapsed').textContent='0 s';timer=setInterval(()=>$('elapsed').textContent=Math.floor((Date.now()-started)/1000)+' s',1000);
+ try{
+ progress(5,'Interpretando pesquisa');say('Procurando músicas...');
+ progress(12,'Analisando histórico');
+ const deezer=async(...args)=>{check();const result=await dz(...args);check();return result;};
+ let minhas=[],rec=[],top=[],partial=false;
+ if(!current.blocked){
+  for(const [key,load,assign] of [
+   ['playlist:'+current.playlist,()=>current.playlist?faixas(current.playlist):Promise.resolve([]),v=>minhas=v],
+   ['recent',()=>api('/me/player/recently-played?limit=50'),v=>rec=v.items.map(x=>x.track)],
+   ['top',()=>api('/me/top/tracks?limit=50'),v=>top=v.items]]){
+   check();try{await assign(await cachedRead(key,load));}catch(e){partial=true;const old=accountKey?await cacheRead(accountKey+'|'+key,86400000):null;if(old)assign(old);}
+  }
+  current.blocked=new Set([...minhas,...rec,...top].filter(x=>x?.artists?.[0]).map(x=>chave(x.artists[0].name,x.name)));current.minhas=minhas;current.partial=partial;
+ }
+ progress(30,'Buscando novas músicas');
+ if(!current.pool||!current.pool.some(([a,m])=>!current.seen.has(chave(a,m))&&!current.blocked.has(chave(a,m))&&!ouvidas.has(chave(a,m))&&!rejeitadas.has(chave(a,m)))){
+  if(!estilo&&!options.artist&&!current.minhas.length)throw Error('Playlist indisponível para busca semelhante. Tente um gênero ou artista.');
+  const cand=options.artist?await MagicDeezer.related([options.artist],deezer,mix):estilo?await MagicDeezer.genre(estilo,deezer,mix):await MagicDeezer.related(mix([...new Set(current.minhas.map(x=>x.artists[0].name))]).slice(0,6),deezer,mix);
+  current.pool=MagicEngine.rank(cand,options.depth);
+ }
+ progress(55,'Filtrando músicas conhecidas');
+ const found=[],vistos=Object.create(null),selecionadas=new Set();
+ for(const [a,m,rank,meta] of current.pool){
+ check();if(found.length>=15)break;
+ const k=chave(a,m);if(current.blocked.has(k)||ouvidas.has(k)||rejeitadas.has(k)||current.seen.has(k)||selecionadas.has(k)||(vistos[norm(a)]|0)>=2)continue;
+ found.push({name:m,artists:[{name:a}],meta});selecionadas.add(k);vistos[norm(a)]=(vistos[norm(a)]|0)+1;
+ }
+ if(!found.length){current.pool=null;progress(100,'Nenhuma novidade nesta rodada');say('Nenhuma novidade no conjunto atual. Tente nova rodada.');return;}
+ progress(97,'Preparando fila',found.length);
+ stopPreview();previewMode=false;fila=found;activeIndex=-1;for(const k of selecionadas)current.seen.add(k);current.round++;renderDiscovery();
+ progress(100,'Descoberta concluída',found.length);say(found.length+' descobertas. Use Prévia para ouvir sem Spotify, ou Abrir Spotify para reprodução manual.'+(current.partial?' Histórico ou playlist indisponível: exclusões podem estar incompletas.':'')+(options.unsupported?.length?' Filtros ainda não disponíveis: '+options.unsupported.join(', ')+'.':''));
+ }catch(e){$('progressText').textContent=cancelled?'Pesquisa cancelada.':'Pesquisa interrompida: '+e.message;say(cancelled?'Pesquisa cancelada.':e.message);}
+ finally{clearInterval(timer);busy=false;sessionUI();}
+}
