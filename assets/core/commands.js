@@ -20,7 +20,7 @@ async function run(c){
     else if(l==='não gostei'||l==='nao gostei'){const t=previewMode?fila[activeIndex]:await atual();if(!t)return;rejeitadas.add(chave(t.artists[0].name,t.name));put('magic.rejected.v1',[...rejeitadas]);if(previewMode){if(activeIndex+1<fila.length)await previewCandidate(activeIndex+1);else{stopPreview();say('Fim da fila. Inicie nova rodada.');}}else if(activeIndex>=0&&activeIndex+1<fila.length)await playCandidate(activeIndex+1);else await api('/me/player/next','POST')}
     else if(l==='pausar'){if(previewMode)previewAudio.pause();else await api('/me/player/pause','PUT');}
     else if(l==='continuar'){if(previewMode)await previewAudio.play();else await api('/me/player/play','PUT');}
-    else if(c){const p=MagicEngine.parse(c);if(p.depth==='explorer')p.depth=$('depth').value;await descobrir(p.query,p);}
+    else if(c){const p=MagicEngine.parse(c);if(!p.explicitDepth)p.depth=$('depth').value;await descobrir(p.query,p);}
     else say('Digite o que deseja descobrir.');
   }catch(e){say(e.message)}
 }
