@@ -5,3 +5,13 @@ async function cacheRead(key,ttl){try{const db=await dbReady;if(!db)return null;
 async function cacheWrite(key,value){try{const db=await dbReady;if(db)db.transaction('entries','readwrite').objectStore('entries').put({time:Date.now(),value},key);}catch{}}
 let accountKey=get('accountKey','');
 async function cachedRead(key,load,ttl=300000){const k=accountKey+'|'+key;const cached=accountKey?await cacheRead(k,ttl):null;if(cached!==null)return cached;const value=await load();if(accountKey)await cacheWrite(k,value);return value;}
+
+const pendingReads=new Map();
+async function playlistTracksCached(id){
+ const key=accountKey+'|playlist:'+id;
+ if(!accountKey)return faixas(id);
+ if(pendingReads.has(key))return pendingReads.get(key);
+ const job=(async()=>{const old=await cacheRead(key,60000);if(old!==null)return old;const tracks=await faixas(id);await cacheWrite(key,tracks);return tracks;})();
+ pendingReads.set(key,job);try{return await job;}finally{pendingReads.delete(key);}
+}
+async function invalidatePlaylist(id){try{const db=await dbReady;if(db)await new Promise(resolve=>{const tx=db.transaction('entries','readwrite');tx.objectStore('entries').delete(accountKey+'|playlist:'+id);tx.oncomplete=tx.onerror=tx.onabort=resolve;});}catch{}}
