@@ -60,3 +60,7 @@ document.addEventListener('click',e=>{document.querySelectorAll('.trackMenu[open
 
 function openTrackActions(t,i){const dialog=$('trackActions'),box=$('trackActionButtons');$('trackActionTitle').textContent=t.name+' — '+t.artists[0].name;box.replaceChildren();const action=(label,fn)=>{const button=document.createElement('button');button.textContent=label;button.onclick=()=>{dialog.close();fn();};box.append(button);};if(t.meta?.preview)action('Ouvir prévia',()=>previewCandidate(i));action(queueSent.has(t)?'Já adicionada à fila':'Adicionar à fila',()=>addSingleSpotifyQueue(t));if(!dialog.open)dialog.showModal();}
 updateOrbState();
+
+function setOrbPanel(collapsed){document.body.classList.toggle('orb-collapsed',collapsed);$('orbRestore').hidden=!collapsed; $('orbCollapse').setAttribute('aria-expanded',String(!collapsed));}
+function toggleOrbPanel(){const collapsed=!document.body.classList.contains('orb-collapsed');setOrbPanel(collapsed);put('orbPanelCollapsed',collapsed);if(collapsed)$('orbRestore').focus();else $('orbCollapse').focus();}
+setOrbPanel(get('orbPanelCollapsed',false)===true);
