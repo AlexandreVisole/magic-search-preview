@@ -9,3 +9,24 @@ const oldAgora=agora;agora=function(t,play){oldAgora(t,play);magicCurrent=t;$('m
 const oldRender=renderDiscovery;renderDiscovery=function(){oldRender();for(const t of fila)saveMagic('odyssey.library',t);if(['library','history','favorites'].includes(magicView))renderLocalMagic();};
 $('seekMagic').oninput=e=>{if(previewMode&&Number.isFinite(previewAudio.duration))previewAudio.currentTime=previewAudio.duration*Number(e.target.value)/100;};$('volumeMagic').oninput=e=>{previewAudio.volume=Number(e.target.value);};setInterval(()=>{const valid=previewMode&&Number.isFinite(previewAudio.duration)&&previewAudio.duration>0;$('seekMagic').disabled=!valid;$('volumeMagic').disabled=!previewMode;if(valid)$('seekMagic').value=100*previewAudio.currentTime/previewAudio.duration;},500);
 viewMagic('home');
+let queueSending=false;const queueSent=new WeakSet();
+async function sendSpotifyQueue(){
+ if(queueSending||busy||playingDiscovery)return;
+ if(!fila.length)return say('Faça uma descoberta primeiro.');
+ if(!get('tok'))return say('Conecte ao Spotify primeiro.');
+ const batch=fila.slice(),button=$('sendSpotifyQueue'),status=$('queueStatus');let added=0,missing=0,skipped=0;
+ queueSending=true;button.disabled=true;
+ try{
+ for(let i=0;i<batch.length;i++){
+ const t=batch[i];if(queueSent.has(t)){skipped++;continue;}
+ status.textContent='Enviando '+(i+1)+' de '+batch.length+' · '+added+' adicionadas';
+ const k='match|'+chave(t.artists[0].name,t.name);
+ let m=await cacheRead(k,86400000);
+ if(!m?.uri){const j=await api('/search?'+new URLSearchParams({type:'track',limit:5,q:t.name+' '+t.artists[0].name}));m=j?.tracks?.items?.find(x=>x.artists?.[0]&&chave(x.artists[0].name,x.name)===chave(t.artists[0].name,t.name));if(m?.uri)await cacheWrite(k,{uri:m.uri,id:m.id});}
+ if(!m?.uri){missing++;continue;}
+ await api('/me/player/queue?'+new URLSearchParams({uri:m.uri}),'POST');queueSent.add(t);added++;
+ }
+ status.textContent=added+' adicionadas · '+missing+' não localizadas · '+skipped+' já enviadas nesta fila.';
+ }catch(e){status.textContent=added+' adicionadas antes da interrupção. '+e.message+' Clique novamente para retomar as restantes.';}
+ finally{queueSending=false;button.disabled=false;}
+}
