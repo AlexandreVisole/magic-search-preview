@@ -37,7 +37,10 @@ function toggleMagicPlay(){return run(document.body.classList.contains('play')?'
 
 function updateDepthSwitch(){document.querySelectorAll('[data-depth]').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.depth===$('depth').value));b.disabled=$('depth').disabled;});}
 document.querySelectorAll('[data-depth]').forEach(b=>b.onclick=()=>{$('depth').value=b.dataset.depth;updateDepthSwitch();});updateDepthSwitch();
-const originalSessionUI=sessionUI;sessionUI=function(){originalSessionUI();updateDepthSwitch();};
+const originalSessionUI=sessionUI;sessionUI=function(){originalSessionUI();updateDepthSwitch();updateOrbState();};
 function previousMagic(){if(previewMode){if(activeIndex>0)return previewCandidate(activeIndex-1);return say('Início da fila.');}if(activeIndex>0)return playCandidate(activeIndex-1);if(get('tok'))return api('/me/player/previous','POST').catch(e=>say(e.message));say('Nenhuma faixa anterior.');}
 $('connectHint').hidden=!!get('tok');
 document.addEventListener('click',e=>{document.querySelectorAll('.trackMenu[open]').forEach(m=>{if(!m.contains(e.target))m.open=false;});});
+
+function openTrackActions(t,i){const dialog=$('trackActions'),box=$('trackActionButtons');$('trackActionTitle').textContent=t.name+' — '+t.artists[0].name;box.replaceChildren();const action=(label,fn)=>{const button=document.createElement('button');button.textContent=label;button.onclick=()=>{dialog.close();fn();};box.append(button);};if(t.meta?.preview)action('Ouvir prévia',()=>previewCandidate(i));action('Abrir Spotify',()=>openSpotify(t));if(!dialog.open)dialog.showModal();}
+updateOrbState();
