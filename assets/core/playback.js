@@ -8,11 +8,11 @@ async function playCandidate(index){
  try{say('Localizando '+item.name+' no Spotify...');
  const t=await matchSpotify(item);if(!t?.uri)throw Error('Faixa não localizada no Spotify. Escolha outra.');
  stopPreview();previewMode=false;await api('/me/player/play','PUT',{uris:[t.uri]});item.id=t.id;activeIndex=index;agora(t.name?t:{...item,album:{images:[{url:item.meta?.cover||''}]}},true);renderDiscovery();say('Reproduzindo '+item.name+'.');
- }catch(e){if(item.meta?.preview){await previewCandidate(index);say(e.message+' · Use a prévia ou Abrir Spotify na fila.');}else{say(e.message+' · Use Abrir Spotify na fila.');}}finally{playingDiscovery=false;}
+ }catch(e){if(item.meta?.preview){await previewCandidate(index);say(e.message+' · Use a prévia ou Adicionar à fila no menu da música.');}else{say(e.message+' · Use Adicionar à fila no menu da música.');}}finally{playingDiscovery=false;}
 }
 const previewAudio=new Audio();
 function stopPreview(){previewAudio.pause();previewAudio.removeAttribute('src');previewAudio.load();}
-async function previewCandidate(i){const t=fila[i];if(previewStarting||busy)return;if(!t?.meta?.preview)return say('Esta faixa não possui prévia. Use Abrir Spotify.');previewStarting=true;try{if(get('tok')){const state=await api('/me/player/currently-playing');if(state?.is_playing)await api('/me/player/pause','PUT');}stopPreview();previewMode=true;activeIndex=i;showCandidate(t,false);previewAudio.src=t.meta.preview;await previewAudio.play();showCandidate(t,true);renderDiscovery();say('Prévia Deezer: '+t.name);}catch(e){say('Prévia não iniciada: '+e.message+' · Abra no Spotify ou desconecte para ouvir prévias.');}finally{previewStarting=false;}}
+async function previewCandidate(i){const t=fila[i];if(previewStarting||busy)return;if(!t?.meta?.preview)return say('Esta faixa não possui prévia. Use Adicionar à fila no menu da música.');previewStarting=true;try{if(get('tok')){const state=await api('/me/player/currently-playing');if(state?.is_playing)await api('/me/player/pause','PUT');}stopPreview();previewMode=true;activeIndex=i;showCandidate(t,false);previewAudio.src=t.meta.preview;await previewAudio.play();showCandidate(t,true);renderDiscovery();say('Prévia Deezer: '+t.name);}catch(e){say('Prévia não iniciada: '+e.message+' · Abra o aplicativo Spotify ou desconecte para ouvir prévias.');}finally{previewStarting=false;}}
 
 for(const event of ['pause','ended','play'])previewAudio.addEventListener(event,()=>{if(previewMode&&fila[activeIndex])showCandidate(fila[activeIndex],!previewAudio.paused&&!previewAudio.ended);});
 function renderDiscovery(){
