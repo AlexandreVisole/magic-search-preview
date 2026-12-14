@@ -12,8 +12,26 @@ const oldRender=renderDiscovery;renderDiscovery=function(){oldRender();if(fila.l
 $('seekMagic').oninput=e=>{if(previewMode&&Number.isFinite(previewAudio.duration))previewAudio.currentTime=previewAudio.duration*Number(e.target.value)/100;};$('volumeMagic').oninput=e=>{previewAudio.volume=Number(e.target.value);};setInterval(()=>{const valid=previewMode&&Number.isFinite(previewAudio.duration)&&previewAudio.duration>0;$('seekMagic').disabled=!valid;$('volumeMagic').disabled=!previewMode;if(valid)$('seekMagic').value=100*previewAudio.currentTime/previewAudio.duration;},500);
 viewMagic('home');
 let queueSending=false;const queueSent=new WeakSet();
+async function enqueueMagicTrack(t){
+ if(queueSent.has(t))return 'skipped';
+ const m=await matchSpotify(t);
+ if(!m?.uri)return 'missing';
+ await api('/me/player/queue?uri='+encodeURIComponent(m.uri),'POST');
+ queueSent.add(t);return 'added';
+}
+async function addSingleSpotifyQueue(t){
+ if(queueSending||busy||playingDiscovery||previewStarting)return say('Aguarde a operação atual.');
+ if(!get('tok'))return say('Conecte ao Spotify primeiro.');
+ const button=$('sendSpotifyQueue'),status=$('queueStatus');
+ queueSending=true;button.disabled=true;
+ try{status.textContent='Adicionando '+t.name+' à fila do Spotify…';
+ const result=await enqueueMagicTrack(t);
+ status.textContent=result==='added'?t.name+' adicionada à fila do Spotify.':result==='skipped'?t.name+' já foi enviada nesta rodada.':t.name+' não localizada no Spotify.';
+ }catch(e){status.textContent='Não foi possível adicionar '+t.name+': '+e.message;}
+ finally{queueSending=false;button.disabled=false;}
+}
 async function sendSpotifyQueue(){
- if(queueSending||busy||playingDiscovery)return;
+ if(queueSending||busy||playingDiscovery||previewStarting)return;
  if(!fila.length)return say('Faça uma descoberta primeiro.');
  if(!get('tok'))return say('Conecte ao Spotify primeiro.');
  const batch=fila.slice(),button=$('sendSpotifyQueue'),status=$('queueStatus');let added=0,missing=0,skipped=0;
@@ -22,9 +40,7 @@ async function sendSpotifyQueue(){
  for(let i=0;i<batch.length;i++){
  const t=batch[i];if(queueSent.has(t)){skipped++;continue;}
  status.textContent='Enviando '+(i+1)+' de '+batch.length+' · '+added+' adicionadas';
- const m=await matchSpotify(t);
- if(!m?.uri){missing++;continue;}
- await api('/me/player/queue?'+new URLSearchParams({uri:m.uri}),'POST');queueSent.add(t);added++;
+ const result=await enqueueMagicTrack(t);if(result==='missing')missing++;else if(result==='skipped')skipped++;else added++;
  }
  status.textContent=added+' adicionadas · '+missing+' não localizadas · '+skipped+' já enviadas nesta fila.';
  }catch(e){status.textContent=added+' adicionadas antes da interrupção. '+e.message+' Clique novamente para retomar as restantes.';}
@@ -42,5 +58,5 @@ function previousMagic(){if(previewMode){if(activeIndex>0)return previewCandidat
 $('connectHint').hidden=!!get('tok');
 document.addEventListener('click',e=>{document.querySelectorAll('.trackMenu[open]').forEach(m=>{if(!m.contains(e.target))m.open=false;});});
 
-function openTrackActions(t,i){const dialog=$('trackActions'),box=$('trackActionButtons');$('trackActionTitle').textContent=t.name+' — '+t.artists[0].name;box.replaceChildren();const action=(label,fn)=>{const button=document.createElement('button');button.textContent=label;button.onclick=()=>{dialog.close();fn();};box.append(button);};if(t.meta?.preview)action('Ouvir prévia',()=>previewCandidate(i));action('Abrir Spotify',()=>openSpotify(t));if(!dialog.open)dialog.showModal();}
+function openTrackActions(t,i){const dialog=$('trackActions'),box=$('trackActionButtons');$('trackActionTitle').textContent=t.name+' — '+t.artists[0].name;box.replaceChildren();const action=(label,fn)=>{const button=document.createElement('button');button.textContent=label;button.onclick=()=>{dialog.close();fn();};box.append(button);};if(t.meta?.preview)action('Ouvir prévia',()=>previewCandidate(i));action(queueSent.has(t)?'Já adicionada à fila':'Adicionar à fila',()=>addSingleSpotifyQueue(t));if(!dialog.open)dialog.showModal();}
 updateOrbState();
