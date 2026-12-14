@@ -34,3 +34,10 @@ async function sendSpotifyQueue(){
 function toggleMagicSidebar(){document.body.classList.toggle('menu-collapsed');}
 $('cid').addEventListener('input',()=>{$('connectSpotify').disabled=!$('cid').value.trim();});$('connectSpotify').disabled=!$('cid').value.trim();
 function toggleMagicPlay(){return run(document.body.classList.contains('play')?'pausar':'continuar');}
+
+function updateDepthSwitch(){document.querySelectorAll('[data-depth]').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.depth===$('depth').value));b.disabled=$('depth').disabled;});}
+document.querySelectorAll('[data-depth]').forEach(b=>b.onclick=()=>{$('depth').value=b.dataset.depth;updateDepthSwitch();});updateDepthSwitch();
+const originalSessionUI=sessionUI;sessionUI=function(){originalSessionUI();updateDepthSwitch();};
+function previousMagic(){if(previewMode){if(activeIndex>0)return previewCandidate(activeIndex-1);return say('Início da fila.');}if(activeIndex>0)return playCandidate(activeIndex-1);if(get('tok'))return api('/me/player/previous','POST').catch(e=>say(e.message));say('Nenhuma faixa anterior.');}
+$('connectHint').hidden=!!get('tok');
+document.addEventListener('click',e=>{document.querySelectorAll('.trackMenu[open]').forEach(m=>{if(!m.contains(e.target))m.open=false;});});
