@@ -39,15 +39,15 @@ async function descobrir(estilo, options={depth:'explorer'},continuing=false){
  progress(30,'Buscando novas músicas');
  if(!current.pool||!current.pool.some(([a,m])=>!blocked(chave(a,m)))){
   if(!estilo&&!options.artist&&!current.minhas.length)throw Error('Playlist indisponível para busca semelhante. Tente um gênero ou artista.');
-  const cand=options.artist?await MagicDeezer.related([options.artist],deezer,mix):estilo?await MagicDeezer.genre(estilo,deezer,mix):await MagicDeezer.related(mix([...new Set(current.minhas.map(x=>x.artists[0].name))]).slice(0,6),deezer,mix);
+  const cand=options.artist?await MagicDeezer.related([options.artist],deezer,mix):estilo?await MagicDeezer.genre(estilo,deezer,mix,options):await MagicDeezer.related(mix([...new Set(current.minhas.map(x=>x.artists[0].name))]).slice(0,6),deezer,mix);
   current.pool=MagicEngine.rank(cand,options.depth);
  }
  progress(55,'Filtrando músicas conhecidas');
  check();const selected=MagicEngine.select(current.pool,blocked,chave,norm);const found=selected.map(([a,m,rank,meta])=>({name:m,artists:[{name:a}],meta}));const selecionadas=new Set(selected.map(([a,m])=>chave(a,m)));
- if(!found.length){current.pool=null;progress(100,'Nenhuma novidade nesta rodada');say('Nenhuma novidade no conjunto atual. Tente nova rodada.');return;}
+ if(!found.length){current.pool=null;progress(100,'Nenhuma novidade nesta rodada');say('Nenhuma novidade com evidência suficiente no conjunto atual. Tente nova rodada ou outro gênero.');return;}
  progress(97,'Preparando fila',found.length);
  stopPreview();previewMode=false;fila=found;activeIndex=-1;for(const k of selecionadas)current.seen.add(k);current.round++;rememberDiscoveries(selecionadas);renderDiscovery();
- progress(100,'Descoberta concluída',found.length);say(found.length+' descobertas. Use Prévia para ouvir sem Spotify, ou Adicionar à fila para enviar uma faixa ao Spotify.'+(current.partial?' Histórico ou playlist indisponível: exclusões podem estar incompletas.':'')+(options.unsupported?.length?' Filtros ainda não disponíveis: '+options.unsupported.join(', ')+'.':''));
+ progress(100,'Descoberta concluída',found.length);say(found.length+' descobertas'+(found.length<15?' (sem completar com resultados de baixa confiança)':'')+'. Use Prévia para ouvir sem Spotify, ou Adicionar à fila para enviar uma faixa ao Spotify.'+(current.partial?' Histórico ou playlist indisponível: exclusões podem estar incompletas.':'')+(options.context||options.mood?' Contexto interpretado, mas não validado pelo áudio.':'')+(options.unsupported?.length?' Filtros ainda não disponíveis: '+options.unsupported.join(', ')+'.':''));
  }catch(e){$('progressText').textContent=cancelled?'Pesquisa cancelada.':'Pesquisa interrompida: '+e.message;say(cancelled?'Pesquisa cancelada.':e.message);}
  finally{clearInterval(timer);busy=false;sessionUI();}
 }
