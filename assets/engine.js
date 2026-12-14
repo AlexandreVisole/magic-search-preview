@@ -17,7 +17,8 @@ function parse(input){
  const mood=/\b(dormir|sono|relaxar|relaxante|calm[oa]s?)\b/.test(n)?'relaxing':/\b(sombri[oa]s?|escur[oa]s?|dark)\b/.test(n)?'dark':/\b(agressiv[oa]s?|intens[oa]s?)\b/.test(n)?'intense':null;
  const base=genre||context||mood;
  const query=base?[base,genre&&context,genre&&mood&&!(genre.includes(mood))?mood:null].filter(Boolean).join(' '):raw.replace(/^(?:quero\s+)?(?:descobrir|encontrar|ouvir|buscar)\s+/i,'').replace(/\s+underground$/i,'').trim();
- return {query:genre||query,genre,context,mood,artist,depth,explicitDepth,unsupported};
+ const purpose=/\b(dormir|sono|adormecer)\b/.test(n)?'sleep':mood==='relaxing'?'relax':context||null;
+ return {query:genre||query,genre,context,mood,purpose,artist,depth,explicitDepth,unsupported};
 }
 function rank(candidates,depth,random=Math.random){
  const scored=candidates.map(c=>({c,tie:random(),rank:Number.isFinite(c[2])&&c[2]>0?c[2]:null}));
