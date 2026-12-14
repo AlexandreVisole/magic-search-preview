@@ -51,7 +51,7 @@ function stopPreview(){previewAudio.pause();previewAudio.removeAttribute('src');
 async function previewCandidate(i){const t=fila[i];if(!t?.meta?.preview)return say('Esta faixa não possui prévia. Use Abrir Spotify.');try{stopPreview();previewMode=true;activeIndex=i;showCandidate(t,false);previewAudio.src=t.meta.preview;await previewAudio.play();showCandidate(t,true);renderDiscovery();say('Prévia Deezer: '+t.name+' · pause o Spotify separadamente se estiver tocando.');}catch{say('Prévia indisponível. Use Abrir Spotify.');}}
 for(const event of ['pause','ended','play'])previewAudio.addEventListener(event,()=>{if(previewMode&&fila[activeIndex])showCandidate(fila[activeIndex],!previewAudio.paused&&!previewAudio.ended);});
 function renderDiscovery(){
- $('list').replaceChildren(...fila.map((t,i)=>{const li=document.createElement('li');li.dataset.id=t.id||'';const d=document.createElement('div');const n=document.createElement('b');n.textContent=t.name;const a=document.createElement('small');a.textContent=t.artists[0].name;d.append(n,a);const b=document.createElement('button');b.textContent='▶';b.setAttribute('aria-label','Ouvir '+t.name);b.onclick=()=>playCandidate(i);if(t.meta?.cover){const im=document.createElement('img');im.src=t.meta.cover;im.alt='';li.append(im);}li.classList.toggle('on',i===activeIndex);li.append(d,b);const link=document.createElement('button');link.textContent='Abrir Spotify';link.onclick=()=>openSpotify(t);li.append(link);if(t.meta?.preview){const q=document.createElement('button');q.textContent='Prévia';q.onclick=()=>previewCandidate(i);li.append(q);}return li;}));
+ $('list').replaceChildren(...fila.map((t,i)=>{const li=document.createElement('li');li.dataset.id=t.id||'';const d=document.createElement('div');const n=document.createElement('b');n.textContent=t.name;const a=document.createElement('small');a.textContent=t.artists[0].name;d.append(n,a);const b=document.createElement('button');b.textContent='▶';b.setAttribute('aria-label','Ouvir '+t.name);b.onclick=()=>playCandidate(i);if(MagicArtwork.urls(t).length){const im=document.createElement('img');MagicArtwork.image(im,t,250,true);im.alt='';li.append(im);}li.classList.toggle('on',i===activeIndex);li.append(d,b);const link=document.createElement('button');link.textContent='Abrir Spotify';link.onclick=()=>openSpotify(t);li.append(link);if(t.meta?.preview){const q=document.createElement('button');q.textContent='Prévia';q.onclick=()=>previewCandidate(i);li.append(q);}return li;}));
 }
 
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -185,9 +185,9 @@ function importar(files){
 }
 function agora(t,play){
   const im=t.album?.images?.[0]?.url||'';
-  $('capa').src=im;$('capa').hidden=!im;$('nome').textContent=t.name;
+  MagicArtwork.image($('capa'),t,1000);$('capa').hidden=!MagicArtwork.urls(t).length;$('nome').textContent=t.name;
   $('art').textContent=t.artists.map(x=>x.name).join(', ');$('alb').textContent=t.album?.name||'';
-  $('rotulo').style.backgroundImage=im?`url(${im})`:'none';
+  const label=$('rotulo');const urls=MagicArtwork.urls(t,500);const key=urls.join('|');if(label.dataset.artwork!==key){label.dataset.artwork=key;label.style.backgroundImage='none';let i=0;const probe=new Image();probe.onload=()=>{if(label.dataset.artwork===key)label.style.backgroundImage='url('+JSON.stringify(probe.src)+')';};probe.onerror=()=>{if(++i<urls.length)probe.src=urls[i];};if(urls.length)probe.src=urls[0];}
   $('disc').classList.toggle('spin',!!play);$('arm').classList.toggle('on',!!play);document.body.classList.toggle('play',!!play);
 }
 for(let i=0;i<48;i++){const e=document.createElement('span');e.style.setProperty('--h',(20+Math.random()*80)+'%');e.style.animationDelay=(-Math.random()*1.1)+'s';$('eq').append(e)}
