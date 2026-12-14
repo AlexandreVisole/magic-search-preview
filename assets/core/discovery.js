@@ -17,7 +17,7 @@ function cancelSearch(){cancelled=true;$('cancelSearch').disabled=true;$('progre
 function resetRound(){if(busy)return;session=null;$('loading').hidden=true;sessionUI();say('Exploração reiniciada. Faça uma nova pesquisa.');}
 async function nextRound(){if(!busy&&session)await descobrir(session.query,session.options,true);}
 async function descobrir(estilo, options={depth:'explorer'},continuing=false){
- if(busy||playingDiscovery||previewStarting)return;
+ if(busy||playingDiscovery||previewStarting||queueSending)return;
  if(!continuing){if(!estilo&&!options.artist&&!$('pl').value)return say('Escolha uma playlist para buscar semelhantes.');session={query:estilo,options:{...options},playlist:$('pl').value,label:options.artist?'Parecidas com '+options.artist:estilo||'Parecidas com a playlist',seen:new Set(),round:0};}
  const current=session;busy=true;cancelled=false;started=Date.now();sessionUI();
  $('elapsed').textContent='0 s';timer=setInterval(()=>$('elapsed').textContent=Math.floor((Date.now()-started)/1000)+' s',1000);
