@@ -13,7 +13,7 @@ async function run(c){
       const p=nome?playlistMatch(nome,lists):lists.find(p=>p.id===$('pl').value);
       if(!p)return say('Playlist não encontrada ou nome ambíguo. Escolha pelo seletor.');
       addingTrack=true;const button=$('addCurrent');button.disabled=true;button.textContent='Adicionando…';say('Adicionando a '+p.name+'…');
-      try{const item=previewMode?fila[activeIndex]:await atual();if(!item)return say('Selecione uma faixa.');const match=previewMode?await matchSpotify(item):item;if(!match?.uri)return say('Faixa não localizada no Spotify.');if((await faixas(p.id)).some(x=>x.uri===match.uri))return say('Já está em '+p.name+'.');await api('/playlists/'+p.id+'/items','POST',{uris:[match.uri]});say(item.name+' adicionada em '+p.name+'.');}finally{addingTrack=false;updatePlaylistLabel();}
+      try{const item=previewMode?fila[activeIndex]:await atual();if(!item)return say('Selecione uma faixa.');const match=previewMode?await matchSpotify(item):item;if(!match?.uri)return say('Faixa não localizada no Spotify.');if((await playlistTracksCached(p.id)).some(x=>x.uri===match.uri))return say('Já está em '+p.name+'.');await api('/playlists/'+p.id+'/items','POST',{uris:[match.uri]});await invalidatePlaylist(p.id);say(item.name+' adicionada em '+p.name+'.');}finally{addingTrack=false;updatePlaylistLabel();}
 
     }
     else if(l==='próxima'||l==='proxima'){if(previewMode){if(activeIndex+1<fila.length)await previewCandidate(activeIndex+1);else say('Fim da fila. Inicie nova rodada.');}else if(activeIndex>=0&&activeIndex+1<fila.length)await playCandidate(activeIndex+1);else await api('/me/player/next','POST');}
