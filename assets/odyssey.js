@@ -1,5 +1,5 @@
 let magicView='home',magicCurrent=null;
-function viewMagic(v){magicView=v;$('discoveryControls').hidden=v!=='discover';const local=['library','history','favorites'].includes(v);$('list').hidden=local;$('localMagic').hidden=!local;$('queueTitle').textContent=({library:'Biblioteca de descobertas',history:'Histórico de reprodução',favorites:'Favoritos'})[v]||'Fila de descobertas';if(local)renderLocalMagic();}
+function viewMagic(v){magicView=v;document.querySelectorAll('.sidebar nav button').forEach((b,i)=>{if(['home','discover','library','history','favorites'][i]===v)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});$('discoveryControls').hidden=v!=='discover';const local=['library','history','favorites'].includes(v);$('list').hidden=local;$('sendSpotifyQueue').hidden=local;$('queueStatus').hidden=local;$('localMagic').hidden=!local;$('queueTitle').textContent=({library:'Biblioteca de descobertas',history:'Histórico de reprodução',favorites:'Favoritos'})[v]||'Fila de descobertas';if(local)renderLocalMagic();}
 function randomMagic(){viewMagic('discover');const genres=['ambient','jazz','heavy metal','soul','indie rock','electronic'];run('descobrir '+genres[Math.floor(Math.random()*genres.length)]);}
 function magicKey(t){return chave(t.artists[0].name,t.name);}
 function saveMagic(k,t){if(!t?.artists?.[0])return;const a=get(k,[]);put(k,[t,...a.filter(x=>magicKey(x)!==magicKey(t))].slice(0,500));}
@@ -30,3 +30,7 @@ async function sendSpotifyQueue(){
  }catch(e){status.textContent=added+' adicionadas antes da interrupção. '+e.message+' Clique novamente para retomar as restantes.';}
  finally{queueSending=false;button.disabled=false;}
 }
+
+function setMagicSidebar(collapsed){document.body.classList.toggle('menu-collapsed',collapsed);const b=$('sidebarToggle');b.setAttribute('aria-expanded',String(!collapsed));b.title=collapsed?'Expandir menu':'Recolher menu';b.textContent=collapsed?'☰ Abrir menu':'☰ Recolher';}
+function toggleMagicSidebar(){const collapsed=!document.body.classList.contains('menu-collapsed');setMagicSidebar(collapsed);try{localStorage.setItem('magic.sidebar.collapsed',String(collapsed));}catch{}}
+let sidebarPref=null;try{sidebarPref=localStorage.getItem('magic.sidebar.collapsed');}catch{}setMagicSidebar(sidebarPref===null?innerWidth<=700:sidebarPref==='true');
