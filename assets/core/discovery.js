@@ -49,7 +49,7 @@ async function descobrir(estilo, options={depth:'explorer'},continuing=false){
  if(!found.length){current.pool=null;progress(100,'Nenhuma novidade nesta rodada');say('Nenhuma novidade no conjunto atual. Tente nova rodada.');return;}
  progress(97,'Preparando fila',found.length);
  stopPreview();previewMode=false;fila=found;activeIndex=-1;for(const k of selecionadas)current.seen.add(k);current.round++;renderDiscovery();
- progress(100,'Descoberta concluída',found.length);say(found.length+' descobertas. Use Prévia para ouvir sem Spotify, ou Abrir Spotify para reprodução manual.'+(current.partial?' Histórico ou playlist indisponível: exclusões podem estar incompletas.':'')+(options.unsupported?.length?' Filtros ainda não disponíveis: '+options.unsupported.join(', ')+'.':''));
+ progress(100,'Descoberta concluída',found.length);say(found.length+' descobertas. Use Prévia para ouvir sem Spotify, ou Adicionar à fila para enviar uma faixa ao Spotify.'+(current.partial?' Histórico ou playlist indisponível: exclusões podem estar incompletas.':'')+(options.unsupported?.length?' Filtros ainda não disponíveis: '+options.unsupported.join(', ')+'.':''));
  }catch(e){$('progressText').textContent=cancelled?'Pesquisa cancelada.':'Pesquisa interrompida: '+e.message;say(cancelled?'Pesquisa cancelada.':e.message);}
  finally{clearInterval(timer);busy=false;sessionUI();}
 }
